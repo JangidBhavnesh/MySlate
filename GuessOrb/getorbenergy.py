@@ -5,10 +5,10 @@ This file creates the orbital energy dictionary from
 the open molcas basis file.
 
 Depandacies: 
-1. Pickel
+1. json
 '''
 
-import pickle
+import json
 
 element_symbols = [
     "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne",
@@ -46,7 +46,6 @@ def extractBasisData(filepath, element):
     return data
 
 def check_orbital_energy_option(data):
-    # Iterate through each line and check if "OrbitalEnergies" is present
     return any("OrbitalEnergies" in line for line in data)
 
 def getallangularshell(data):
@@ -96,7 +95,6 @@ def getorbitalenergy(basis):
 
     for element in element_symbols:
         data = extractBasisData(basis, element)
-        # Check that the orbital option is defined or not
         if not check_orbital_energy_option(data):
             print(f"Orbital energies are not there in the \
             basis set file for {element}")
@@ -114,8 +112,8 @@ def getorbitalenergy(basis):
 if __name__ == "__main__":
     angularmomentum = ['s', 'p', 'd', 'f', 'g', 'h', 'j']
     orbitalEnergy = getorbitalenergy('ANO-RCC')
-    with open("orbitalenergy.pkl", 'wb') as f:
-        pickle.dump(orbitalEnergy, f)
+    with open("orbitalenergy.json", 'w') as f:
+        json.dump(orbitalEnergy, f)
 
 
 
