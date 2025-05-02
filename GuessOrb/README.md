@@ -1,7 +1,7 @@
 
 # GuessOrbital
 
-In this module I have tried to implemented the guessorb 
+In this module I have tried to implement the guessorb 
 module of the openmolcas.
 
 
