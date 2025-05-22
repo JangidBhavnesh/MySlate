@@ -9,3 +9,4 @@
 
 # Ignore the build directory
 build/
+__pycache__/
