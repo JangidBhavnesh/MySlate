@@ -8,7 +8,7 @@
 # A. Wolf, M. Reiher, B. A. Hess, J. Chem. Phys. 117 (2002) 9215-9226 
 
 
-from pdftsoc.my_pyscf.x2c._dkh import dkhscalar
+from MySlate.DKH._dkh import dkhscalar
 
 dkh = dkhscalar
 

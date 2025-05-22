@@ -11,9 +11,9 @@ from pyscf.data import nist
 from pyscf import __config__
 import scipy
 import ctypes
-import pdftsoc
+import MySlate
 
-libdkh = ctypes.CDLL(pdftsoc.__file__.rstrip('__init__.py')+'lib/libdkh.so')
+libdkh = ctypes.CDLL(MySlate.__file__.rstrip('__init__.py')+'lib/libdkh.so')
 DKH = libdkh.__dkh_main_MOD_dkh
 DKH.restype=None
 xuncontract = getattr(__config__, 'x2c_X2C_xuncontract', True)

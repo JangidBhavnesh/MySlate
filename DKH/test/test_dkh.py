@@ -18,7 +18,7 @@
 
 import unittest
 from pyscf import gto, scf
-from pdftsoc.my_pyscf.x2c import dkh
+from MySlate.DKH import dkh
 
 class KnownValues(unittest.TestCase):
     
