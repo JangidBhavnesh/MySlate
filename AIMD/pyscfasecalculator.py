@@ -50,18 +50,18 @@ class PySCFMCPDFTCalculator(PySCFCalculator):
                   system_changes=all_changes):
         pass
 
-# # Create molecule
-# atoms = Atoms('H2O', positions=[[0, 0, 0], [0, 0.76, 0.58], [0, -0.76, 0.58]])
-# atoms.calc = PySCFCalculator()
+# Create molecule
+atoms = Atoms('H2O', positions=[[0, 0, 0], [0, 0.76, 0.58], [0, -0.76, 0.58]])
+atoms.calc = PySCFCalculator()
 
-# # Initialize velocities
-# MaxwellBoltzmannDistribution(atoms, temperature_K=300)
+# Initialize velocities
+MaxwellBoltzmannDistribution(atoms, temperature_K=300)
 
-# # Set up trajectory output
-# traj = Trajectory('pyscf_md.traj', 'w', atoms)
+# Set up trajectory output
+traj = Trajectory('pyscf_md.traj', 'w', atoms)
 
-# # Define integrator
-# dyn = VelocityVerlet(atoms, timestep=1.0, trajectory=traj)
+# Define integrator
+dyn = VelocityVerlet(atoms, timestep=1.0, trajectory=traj)
 
-# # Run MD steps
-# dyn.run(10)
+# Run MD steps
+dyn.run(10)
