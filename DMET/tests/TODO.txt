@@ -1,0 +1,12 @@
+# Following test should be added.
+4. Test for the DME-PDFT
+
+5. Periodic-version:
+	5.1 RHF
+	5.2 GDF
+	5.3 Density_fitting
+	5.4 CAS-DMET
+	5.5 DME-PDFT
+	5.6 NEVPT2-DMET
+
+
