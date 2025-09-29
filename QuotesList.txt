@@ -1,0 +1,5 @@
+A function f(x) can be approximated arbitrarily well in value by another function g(x); But this does not imply that the derivative 
+g′(x) is a good approximation to f′(x).
+
+Example: Sawtooth approximation to the straight line.
+Importance: When we are predicting something, do not just predict the value, also predict the derivative.
