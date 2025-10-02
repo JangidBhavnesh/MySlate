@@ -1,5 +1,35 @@
+Peter Pualy-
 A function f(x) can be approximated arbitrarily well in value by another function g(x); But this does not imply that the derivative 
 g′(x) is a good approximation to f′(x).
 
 Example: Sawtooth approximation to the straight line.
 Importance: When we are predicting something, do not just predict the value, also predict the derivative.
+
+Dirac:
+"The fundamental laws necessary for the mathematical treatment of a large part of physics and the whole of chemistry are thus completely known, 
+and the difficulty is only that the exact application of these laws leads to equations much too complicated to be soluble"
+
+Dirac:
+"It therefore becomes desirable that approximate practical methods of applying quantum mechanics should be developed, which can lead to an explanation
+ of the main features of complex atomic systems without too much computation."
+
+Wittel and McGlynn
+"Quantum chemistry is faced with two fundamental problems: How to reduce chemistry, in a practical way, to numerics; and how to avoid doing so and still benefit from theory."
+
+Popper:
+"ut I shall certainly admit a system as empirical or scientific only if it is capable of being tested by experience. These considerations suggest that not verifiability 
+but the falsifiability of a system is to be taken as a criterion of demarcation."
+
+
+Max Planck:
+"Experiments are the only source of knowledge at our disposal. The rest is poetry, imagination"
+
+Thom':
+"To predict is not to explain. It is only by accepting the risk of error that we can harvest new discoveries."
+
+Wigner:
+"It is nice to know that the computer understands the problem. But I would like to understand it too."
+
+Zerner:
+"the best calculations are those that, after the fact, I realize I wouldn‘t have needed"
+
