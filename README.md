@@ -1,9 +1,33 @@
 # MySlate
-Collections of scripts,  modules and code developed by Bhavnesh Jangid.
+Collections of scripts, modules and code developed by Bhavnesh Jangid.
 
-1. Block2, and PySCF manual compilation
-2. GuessOrb Module
-3. TODO: Biorthonormalization
-4. DKH: Scalar Relativistic Effects upto order-4
-5. TODO: First order CASSCF Optimizer
-6. Property and WFA Tools
+## AIMD
+* ASE-PySCF Interface (TODO: Needs to add more features here.)
+
+## ArxivSummary
+* Generate the list and short summary of arxiv papers published in a given domain.
+
+## DKH
+* Scalar relativistic Hamiltonian (2nd-4th order)
+
+## DMET
+* Molecular and periodic DMET implementation for all MC solvers in PySCF
+
+## GuessOrb
+* Initial guess module of OpenMolcas
+
+## LinAlgFun
+* Testing, benchmarking and understanding Linear algebra
+
+## MCSCF
+* CASSCF (first and second order) optimizer 
+* Biorthonormalization
+
+## MyScripts
+* Block2, and PySCF manual compilation
+
+## PropCal
+* Property and WFA Tools
+
+## SCF
+* RHF and UHF code
