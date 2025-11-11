@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# Copyright 2014-2024 The PySCF Developers. All Rights Reserved.
+# Copyright 2014-2025 The PySCF Developers. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,38 +29,41 @@ def prange(start, end, step):
 
 def _dfnevpt2_eris_incore(mc, mo_coeff, with_df):
     '''
-    Construction of ERIs required by NEVPT2 in MO basis using DF intermediates with 
-    incore memory.
+    Construction of ERIs required by NEVPT2 in MO basis using DF intermediates with incore memory.
     '''
     ncore = mc.ncore
     ncas = mc.ncas
+    nmo = mo_coeff.shape[1]
+    nvir = nmo - ncore - ncas
 
-    def eri_from_dfinter(L, lpqslice, lrsslice, blksize=2000):
-        L = np.asarray(L, dtype=np.float64, order='C')
-        naux = L.shape[0]
+    def eri_from_dfinter(Lpq, lpqslice, lrsslice, blksize=2000):
+        Lpq = np.asarray(Lpq, dtype=np.float64, order='C')
+        naux = Lpq.shape[0]
 
-        pA, qA = lpqslice
-        pB, qB = lrsslice
+        A = Lpq[(slice(None),) + lpqslice]
+        B = Lpq[(slice(None),) + lrsslice]
 
-        A = L[:, pA, :][:, :, qA]
-        B = L[:, pB, :][:, :, qB]
+        pA, qA = A.shape[1], A.shape[2]
+        pB, qB = B.shape[1], B.shape[2]
 
-        npA, nqA = A.shape[1], A.shape[2]
-        nrB, nsB = B.shape[1], B.shape[2]
+        eriout = np.zeros((pA, qA, pB, qB), dtype=Lpq.dtype, order='C')
+        # Edge cases
+        if pA * qA == 0 or pB * qB == 0:
+            return eriout
 
-        out2D = np.zeros((npA * nqA, nrB * nsB), dtype=L.dtype, order='C')
+        eriout = eriout.reshape(pA * qA, pB * qB)
 
-        aux_block = max(1, int(aux_block))
+        nblk = max(1, int(blksize))
 
-        for p0 in range(0, naux, aux_block):
-            p1 = min(p0 + aux_block, naux)
-            Ablk = A[p0:p1].reshape(-1, npA * nqA)
-            Bblk = B[p0:p1].reshape(-1, nrB * nsB)
-            out2D += Ablk.T @ Bblk
-        return out2D.reshape(npA, nqA, nrB, nsB)
+        for p0 in range(0, naux, nblk):
+            p1 = min(p0 + nblk, naux)
+            Ablk = A[p0:p1].reshape(-1, pA * qA)
+            Bblk = B[p0:p1].reshape(-1, pB * qB)
+            eriout += Ablk.T @ Bblk
+        return eriout.reshape(pA, qA, pB, qB)
 
     Luv = lib.unpack_tril(with_df._cderi)
-    Lpq = np.einsum('luv, up, vq->lpq', Luv, mo_coeff, mo_coeff)
+    Lpq = np.tensordot(mo_coeff.conj().T, np.dot(Luv, mo_coeff), axes=([1],[1])).transpose(1,0,2)
     Luv = None
 
     # ppaa = np.einsum('lpq, lrs->pqrs', Lpq, Lpq[:, ncore:ncore+ncas, ncore:ncore+ncas])
@@ -81,17 +84,19 @@ def _dfnevpt2_eris_incore(mc, mo_coeff, with_df):
 
     cvcv = eri_from_dfinter(Lpq, (slice(0, ncore), slice(ncore+ncas, None)),
                         (slice(0, ncore), slice(ncore+ncas, None)), blksize)
+    cvcv = cvcv.reshape(ncore*nvir, ncore*nvir)
 
-    return ppaa, papa, pacv, cvcv
+    return papa, ppaa, pacv, cvcv
 
 def _dfnevpt2_eris_outcore(mc, mo_coeff, with_df):
     '''
     Construction of ERIs required by NEVPT2 in MO basis using DF intermediates.
-    
+
     This could have been a child class of _ERIS in mcscf/df.py but in CASSCF the ERIs
     such as ppaa and papa are also stored on disk, while the current NEVPT2 implementation only
-    needs cvcv on disk.
-    
+    needs cvcv on disk. Additionally the MCSCF class does create some other intermediates which
+    are not needed for NEVPT2. Hence, a separate function is implemented here.
+
     Steps:
     1. Transform DF integrals to MO basis in blocks of auxiliary functions to get (L|pq)
     2. Using (L|pq), construct the papa, and ppaa as done in mcscf/df.py
@@ -147,7 +152,7 @@ def _dfnevpt2_eris_outcore(mc, mo_coeff, with_df):
         bufpa[b0:b0+naux] = bufpp[:,:,ncore:nocc]
         bufcv[b0:b0+naux] = bufpp[:, :ncore, nocc:]
         b0 += naux
-    
+
     bufs1 = bufpp = None
     t1 = log.timer('density fitting ao2mo step-1', *t0)
 
@@ -161,7 +166,7 @@ def _dfnevpt2_eris_outcore(mc, mo_coeff, with_df):
                 bufpa.reshape(naoaux,-1), bufpa.reshape(naoaux,-1),
                 tmp.reshape(-1,nmo*ncas), 1, 0, p0*ncas, 0, 0)
         papa[p0:p1] = tmp.reshape(p1-p0,ncas,nmo,ncas)
-    
+
     bufaa = bufpa[:,ncore:nocc,:].copy().reshape(-1,ncas**2)
     bufs1 = bufpa = None
     t1 = log.timer('density fitting papa step-2.1', *t1)
@@ -184,44 +189,49 @@ def _dfnevpt2_eris_outcore(mc, mo_coeff, with_df):
 
     # Step-3: from the transfomed (L|pq), build pacv and cvcv
     tmpdir = lib.param.TMPDIR
-    
     cvcvfile = tempfile.NamedTemporaryFile(dir=tmpdir)
+    # Edge cases
+    if ncore * nvir == 0 or ncore * nvir == 0:
+        f5 = lib.H5TmpFile(cvcvfile.name, 'w')
+        cvcv = f5.create_dataset('eri_mo', (ncore*nvir,ncore*nvir), 'f8')
+        cvcv[:,:] = 0
+        pacv = np.zeros((nmo,ncas,ncore,nvir))
+    else:
+        mem_now = lib.current_memory()[0]
+        nblk = int(max(8, min(nmo, (max_memory-mem_now)*1e6/8/(nav*naoaux+nav*ncore*nvir))))
+        pacv = np.empty((nmo,ncas,ncore,nvir))
+        bufs1 = np.empty((nblk,nav,naoaux))
+        bufs2 = np.empty((nblk,nav,ncore,nvir))
+        bufcv = bufcv.reshape(naoaux, ncore*nvir)
+        f5 = lib.H5TmpFile(cvcvfile.name, 'w')
+        cvcv = f5.create_dataset('eri_mo', (ncore*nvir,ncore*nvir), 'f8')
+        for p0, p1 in prange(0, nmo, nblk):
+            nrow = p1 - p0
+            buf = bufs1[:nrow]
+            tmp = bufs2[:nrow].reshape(-1,ncore*nvir)
+            for key, col0, col1 in fxpp_keys:
+                buf[:nrow,:,col0:col1] = fxpp[key][p0:p1,ncore:]
 
-    mem_now = lib.current_memory()[0]
-    nblk = int(max(8, min(nmo, (max_memory-mem_now)*1e6/8/(nav*naoaux+nav*ncore*nvir))))
-    pacv = np.empty((nmo,ncas,ncore,nvir))
-    bufs1 = np.empty((nblk,nav,naoaux))
-    bufs2 = np.empty((nblk,nav,ncore,nvir))
-    bufcv = bufcv.reshape(naoaux, ncore*nvir)
-    f5 = lib.H5TmpFile(cvcvfile.name, 'w')
-    cvcv = f5.create_dataset('eri_mo', (ncore*nvir,ncore*nvir), 'f8')
-    for p0, p1 in prange(0, nmo, nblk):
-        nrow = p1 - p0
-        buf = bufs1[:nrow]
-        tmp = bufs2[:nrow].reshape(-1,ncore*nvir)
-        for key, col0, col1 in fxpp_keys:
-            buf[:nrow,:,col0:col1] = fxpp[key][p0:p1,ncore:]
+            lib.dot(buf.reshape(-1,naoaux), bufcv, 1, tmp)
 
-        lib.dot(buf.reshape(-1,naoaux), bufcv, 1, tmp)
+            tmp2 = tmp.reshape(-1,nav,ncore,nvir)
+            pacv[p0:p1] = tmp2[:,:ncas]
+            if p0 < ncore:
+                m  = min(p1, ncore) - p0
+                r0 = p0*nvir
+                r1 = min(p1, ncore)*nvir
+                cvcv[r0:r1,:] = tmp2[:m,ncas:].reshape(m*nvir,ncore*nvir)
 
-        tmp2 = tmp.reshape(-1,nav,ncore,nvir)
-        pacv[p0:p1] = tmp2[:,:ncas]
-        if p0 < ncore:
-            m  = min(p1, ncore) - p0
-            r0 = p0*nvir
-            r1 = min(p1, ncore)*nvir
-            cvcv[r0:r1,:] = tmp2[:m,ncas:].reshape(m*nvir,ncore*nvir)
-
-    bufs1 = bufs2 = buf = bufcv = None
-
+        bufs1 = bufs2 = buf = bufcv = None
     t1 = log.timer('density fitting pacv and cvcv step-3', *t1)
     t0 = log.timer('density fitting ao2mo', *t0)
-    return papa, ppaa, pacv, cvcvfile.name
+    return papa, ppaa, pacv, cvcvfile
 
 def _mem_usage(ncore, ncas, nmo):
-    # Returns memory usage (in MB) for DF-NEVPT2 ERIs
-    # 1. outcore memory for storing cvcv on disk
-    # 2. incore memory for storing all ERIs in memory
+    '''Estimate memory usage (in MB) for DF-NEVPT2 ERIs
+        1. outcore memory for storing cvcv on disk
+        2. incore memory for storing all ERIs in memory
+    '''
     nvir = nmo - ncore - ncas
     papa = ppaa = nmo**2*ncas**2
     pacv = nmo*ncas*ncore*nvir
@@ -238,12 +248,11 @@ def _ERIS(mc, mo, with_df, method='incore'):
 
     mem_incore, mem_outcore = _mem_usage(ncore, ncas, nmo)
     mem_now = lib.current_memory()[0]
-
     if (method == 'incore' and with_df is not None and
         (mem_incore+mem_now < mc.max_memory*.9)):
-        ppaa, papa, pacv, cvcv = _dfnevpt2_eris_incore(mc, mo, with_df)
+        papa, ppaa, pacv, cvcv = _dfnevpt2_eris_incore(mc, mo, with_df)
     elif with_df is not None and (mem_outcore < max_memory):
-        ppaa, papa, pacv, cvcv = _dfnevpt2_eris_outcore(mc, mo, with_df)
+        papa, ppaa, pacv, cvcv = _dfnevpt2_eris_outcore(mc, mo, with_df)
     else:
         raise RuntimeError('DF-NEVPT2 ERIs cannot be constructed with the available memory %d MB'
                            % (max_memory))
