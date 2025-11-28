@@ -13,7 +13,7 @@ def l_to_angular(l):
     '''
     l -> angular momentum mapping
     '''
-    labels = ['s', 'p', 'd', 'f', 'g', 'h', 'i']
+    labels = ['s', 'p', 'd', 'f', 'g', 'h', 'i', 'k']
     try: return labels[l]
     except IndexError: raise ValueError(f"Angular momentum l={l} not supported")
 
@@ -111,7 +111,7 @@ if __name__ == "__main__":
     """
     element = sys.argv[1]
     basis_spec = sys.argv[2]
-    output_file = f"{element}_{basis_spec.replace('.', '_')}.bagel.json"
+    output_file = f"{element.lower()}_{basis_spec.replace('.', '_')}.bagel.json"
     
 
     shells = build_basis_for_element(element, basis_spec)
@@ -123,7 +123,7 @@ if __name__ == "__main__":
 
     aux_method = sys.argv[3]
     if aux_method:
-        auxoutput_file = f"{element}_{basis_spec.replace('.', '_')}_aux.bagel.json"
+        auxoutput_file = f"{element.lower()}_{basis_spec.replace('.', '_')}_aux.bagel.json"
         aux_shells = build_auxbasis_for_element(element, basis_spec, aux_method=aux_method)
         aux_bagel_shells = [pyscf_shell_to_bagel_shell(sh) for sh in aux_shells]
         aux_bagel_basis = {element: aux_bagel_shells}
