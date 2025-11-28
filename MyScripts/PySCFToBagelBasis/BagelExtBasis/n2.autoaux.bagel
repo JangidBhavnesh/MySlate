@@ -1,0 +1,102 @@
+  * process grid (1, 1) will be used
+    midway3-0312.rcc.local          
+
+  * using 32 threads per process
+
+  ===============================================================
+    BAGEL - Freshly leavened quantum chemistry                   
+  ===============================================================
+
+  *** Geometry ***
+
+  { "atom" : "N", "xyz" : [      0.000000,      0.000000,      0.000000 ] },
+  { "atom" : "N", "xyz" : [      0.000000,      0.000000,      2.078699 ] },
+
+  Number of auxiliary basis functions:      220
+
+  Since a DF basis is specified, we compute 2- and 3-index integrals:
+    o Being stored without compression. Storage requirement is 0.001 GB
+       - 3-index ints prep                         0.00
+       - 3-index ints                              0.03
+       - 2-index ints                              0.01
+       - computing inverse                         0.05
+        elapsed time:        0.09 sec.
+
+
+  Number of basis functions:       28
+  Number of electrons      :       14
+
+
+    * METHOD: MOLECULE                             0.09
+
+       - Overlap matrix                            0.01
+       - Hcore matrix                              0.00
+       - Overlap orthog                            0.00
+
+  *** RHF ***
+
+  === Nuclear Repulsion ===
+  
+    23.5724393844
+
+      * DIIS with orbital gradients will be used.
+
+       - SCF startup                               0.11
+
+  === RHF iteration (/project/lgagliardi/jangidbhavnesh/APES/BagelExtBasis/n_cc-pvdz.bagel.json) ===
+  
+               o Fock build                                  0.01
+      0       -108.93442792          0.01309973           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      1       -108.95243133          0.00400897           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      2       -108.95350773          0.00088800           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      3       -108.95358184          0.00006315           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      4       -108.95358220          0.00000763           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      5       -108.95358221          0.00000061           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      6       -108.95358221          0.00000013           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      7       -108.95358221          0.00000002           0.01
+               o DIIS                                        0.00
+               o Diag                                        0.00
+               o Post process                                0.00
+               o Fock build                                  0.01
+      8       -108.95358221          0.00000000           0.01
+  
+    * SCF iteration converged.
+
+    * Permanent dipole moment:
+           (   -0.000000,    -0.000000,     0.000000) a.u.
+
+
+    * METHOD: HF                                   0.22
+
+
+  
+  ===============================================================
+

@@ -1,0 +1,15 @@
+{ "bagel": [
+ {
+     "title": "molecule",
+     "basis": "/project/lgagliardi/jangidbhavnesh/APES/BagelExtBasis/n_cc-pvdz.bagel.json",
+     "df_basis": "/project/lgagliardi/jangidbhavnesh/APES/BagelExtBasis/n_cc-pvdz_aux.bagel.json",
+     "angstrom": true,
+     "geometry": [
+         {"atom": "N", "xyz" : [ 0.0, 0.0, 0.0] },
+         {"atom": "N", "xyz" : [ 0.0, 0.0, 1.1] }
+     ]
+ },
+ {
+  "title" : "hf"
+}
+]}

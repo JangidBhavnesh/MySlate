@@ -1,0 +1,79 @@
+#INFO: **** input file is /user/bhavnesh/C2PhotoElectronSpectra/BasisConv/trial.py ****
+import tempfile
+from pyscf import gto, scf, df
+
+mol = gto.M(atom='N1 0 0 0; N2 0 0 1.1', basis='cc-pvdz', verbose=4, max_memory=120000)
+mf = scf.RHF(mol).density_fit()
+mf.with_df.auxbasis = df.autoaux(mol)
+mf.kernel()#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='Saumil-lambda-quad', release='5.15.0-139-generic', version='#149-Ubuntu SMP Fri Apr 11 22:06:13 UTC 2025', machine='x86_64')  Threads 36
+Python 3.11.5 (main, Sep 11 2023, 13:54:46) [GCC 11.2.0]
+numpy 1.26.4  scipy 1.15.3  h5py 3.13.0
+Date: Fri Nov 28 13:56:26 2025
+PySCF version 2.11.0
+PySCF path  /user/bhavnesh/pyscf
+GIT ORIG_HEAD 431d337bc81bb6188945a8912436f021593315e7
+GIT HEAD (branch master) 431d337bc81bb6188945a8912436f021593315e7
+
+[ENV] PYSCF_EXT_PATH /user/bhavnesh:/user/bhavnesh/mrh:/user/bhavnesh/pyscf-forge:
+[CONFIG] conf_file /user/bhavnesh/.pyscf_conf.py
+[INPUT] verbose = 4
+[INPUT] num. atoms = 2
+[INPUT] num. electrons = 14
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 N1     0.000000000000   0.000000000000   0.000000000000 AA    0.000000000000   0.000000000000   0.000000000000 Bohr   0.0
+[INPUT]  2 N2     0.000000000000   0.000000000000   1.100000000000 AA    0.000000000000   0.000000000000   2.078698737022 Bohr   0.0
+
+nuclear repulsion = 23.5724393955273
+number of shells = 10
+number of NR pGTOs = 52
+number of NR cGTOs = 28
+basis = cc-pvdz
+ecp = {}
+CPU time:         6.82
+
+
+******** <class 'pyscf.df.df_jk.DFRHF'> ********
+method = DFRHF
+initial guess = minao
+damping factor = 0
+level_shift factor = 0
+DIIS = <class 'pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-09
+SCF conv_tol_grad = None
+SCF max_cycles = 50
+direct_scf = False
+chkfile to save SCF result = /tmp/nep/tmppc7_xzen
+max_memory 120000 MB (current use 108 MB)
+Set gradient conv threshold to 3.16228e-05
+Initial guess from minao.
+******** <class 'pyscf.df.df.DF'> ********
+auxbasis = {'N': [[0, [505.5353, 1.0]], [0, [280.853, 1.0]], [0, [156.0294, 1.0]], [0, [86.68301, 1.0]], [0, [48.15723, 1.0]], [0, [26.75402, 1.0]], [0, [14.86334, 1.0]], [0, [8.257412, 1.0]], [0, [4.587451, 1.0]], [0, [2.548584, 1.0]], [0, [1.41588, 1.0]], [0, [0.7866, 1.0]], [0, [0.437, 1.0]], [1, [156.0294, 1.0]], [1, [86.68301, 1.0]], [1, [48.15723, 1.0]], [1, [26.75402, 1.0]], [1, [14.86334, 1.0]], [1, [8.257412, 1.0]], [1, [4.587451, 1.0]], [1, [2.548584, 1.0]], [1, [1.41588, 1.0]], [1, [0.7866, 1.0]], [1, [0.437, 1.0]], [2, [86.68301, 1.0]], [2, [48.15723, 1.0]], [2, [26.75402, 1.0]], [2, [14.86334, 1.0]], [2, [8.257412, 1.0]], [2, [4.587451, 1.0]], [2, [2.548584, 1.0]], [2, [1.41588, 1.0]], [2, [0.7866, 1.0]], [2, [0.437, 1.0]], [3, [2.2781, 1.0]], [3, [1.0355, 1.0]]]}
+max_memory = 120000
+init E= -108.984977676027
+  HOMO = -0.380594853312785  LUMO = 0.0690845375478583
+cycle= 1 E= -108.93515239002  delta_E= 0.0498  |g|= 0.276  |ddm|= 1.76
+  HOMO = -0.648912829286841  LUMO = 0.138759656830022
+cycle= 2 E= -108.952476297891  delta_E= -0.0173  |g|= 0.0641  |ddm|= 0.232
+  HOMO = -0.604196095828122  LUMO = 0.176541315016182
+cycle= 3 E= -108.953517389549  delta_E= -0.00104  |g|= 0.0134  |ddm|= 0.0511
+  HOMO = -0.607350237687171  LUMO = 0.174158880257189
+cycle= 4 E= -108.953581967533  delta_E= -6.46e-05  |g|= 0.000896  |ddm|= 0.0199
+  HOMO = -0.607165938461113  LUMO = 0.174373666077863
+cycle= 5 E= -108.953582202792  delta_E= -2.35e-07  |g|= 0.00011  |ddm|= 0.00121
+  HOMO = -0.607170578437458  LUMO = 0.174359544028585
+cycle= 6 E= -108.953582207582  delta_E= -4.79e-09  |g|= 1.84e-05  |ddm|= 0.000181
+  HOMO = -0.607165529036344  LUMO = 0.174362538970094
+cycle= 7 E= -108.953582207743  delta_E= -1.6e-10  |g|= 1.66e-06  |ddm|= 6.55e-05
+  HOMO = -0.607165623172957  LUMO = 0.174362285811985
+Extra cycle  E= -108.953582207743  delta_E= -6.54e-13  |g|= 4.29e-07  |ddm|= 3.61e-06
+converged SCF energy = -108.953582207743
