@@ -30,10 +30,8 @@ Data: Dec 1st, 2025
 # PyTorch version: 2.7.1+cu126
 # PyTorch Geometric version: 2.7.0
 
-
 # Define Global Variables
 MAX_ATOMIC_NUM = 18
-
 
 def atom_features(atomic_number):
     '''
