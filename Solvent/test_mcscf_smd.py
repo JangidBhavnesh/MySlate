@@ -44,7 +44,8 @@ mol = get_mol()
 mol.build()
 
 # To use the SMD solvent model, one should create a solvent object and 
-# pass it to the respective SCF/CAS object.
+# pass it to the respective SCF/CAS object. 
+# Why?: See https://github.com/JangidBhavnesh/pyscf/issues/1
 smdsol = SMD(mol)
 smdsol.solvent = 'methanol'
 

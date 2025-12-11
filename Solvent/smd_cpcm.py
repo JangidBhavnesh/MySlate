@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 import numpy as np
+import scipy
+
 
 # Test-1: PySCF SMD vs ORCA SMD for formaldehyde in water solvent
 # I ran the RHF in water as solvent, I got the deviation of 1E-5,
@@ -10,6 +12,29 @@ import numpy as np
 # SCF with SMD              :  -113.81751210069586
 # SCF with ORCA SMD         :  -113.81757605066721
 # Difference                :  6.394997134862024e-05
+
+'''
+! HF 6-31G TightSCF SMD(methanol)
+
+%maxcore 120000
+
+%cpcm
+num_leb              302
+end
+
+*xyz 0 1
+C        0.000000    0.000000             -0.542500
+O        0.000000    0.000000              0.677500
+H        0.000000    0.9353074360871938   -1.082500
+H        0.000000   -0.9353074360871938   -1.082500
+*
+'''
+
+# Orca's implementation utilization a different discretization of the
+# surface and different electrostatic model (C-PCM) compared to PySCF's.
+# Although, I was able to implement the C-PCM electrostatic model for SMD in PySCF,
+# the difference in surface discretization still remains.
+
 
 # Some Global flags to control the Electrostatic type
 IEF_PCM = False
@@ -24,11 +49,56 @@ gen_grid = smd.gen_grid
 pcm = smd.pcm
 
 class _ORCA_SMD(smd.SMD):
-     '''
-     SMD solvent model based on C-PCM electrostatic model.
-     '''
+    '''
+    SMD solvent model based on C-PCM electrostatic model.
+    
+    # For these two things, i needed to rewrite this subclass:
+    1. build needed to be modified to build C-PCM intermediates
+    2. _get_vind needed to be modified to use symmetrized K matrix (although 
+    not sure though if this is what is been done in ORCA but based on the limited information
+    provided on Orca documentation this seems to be the case)
+    
+    Orca documentation stats that C-PCM is based on J. Phys. Chem. A, Vol. 102, No. 11, 1998, 
+    which in my understanding uses symmetrized K matrix.
+    '''
 
-     def build(self, ng=None):
+    def _get_vind(self, dms):
+        print("Using ORCA style SMD with C-PCM electrostatics")
+        if not self._intermediates:
+            self.build()
+
+        nao = dms.shape[-1]
+        dms = dms.reshape(-1,nao,nao)
+        if dms.shape[0] == 2:
+            dms = (dms[0] + dms[1]).reshape(-1,nao,nao)
+
+        K = self._intermediates['K']
+        R = self._intermediates['R']
+        R = (R + R.T) / 2.0  # Make sure R is symmetric
+
+        v_grids_e = self._get_v(dms)
+        v_grids = self.v_grids_n - v_grids_e
+
+        b = np.dot(R, v_grids.T)
+
+        # Let us symmetrize K matrix here
+        K = (K + K.T)/2.0
+
+        q = scipy.linalg.solve(K, b, assume_a='pos').T
+        vK_1 = scipy.linalg.solve(K.T, v_grids.T, assume_a='pos')
+        qt = np.dot(R.T, vK_1).T
+        q_sym = (q + qt)/2.0
+
+        vmat = self._get_vmat(q_sym)
+        epcm = 0.5 * np.dot(q_sym[0], v_grids[0])
+        self._intermediates['q'] = q[0]
+        self._intermediates['q_sym'] = q_sym[0]
+        self._intermediates['v_grids'] = v_grids[0]
+        self._intermediates['dm'] = dms
+        return epcm, vmat[0]
+
+
+    def build(self, ng=None):
         if self.radii_table is None:
             radii_table = smd_radii(self.solvent_descriptors[2])
         else:
@@ -83,6 +153,7 @@ class _ORCA_SMD(smd.SMD):
 
 # First monkey patch the build method
 smd.SMD.build = _ORCA_SMD.build
+smd.SMD._get_vind = _ORCA_SMD._get_vind
 
 # Then call the scf
 from pyscf import gto, scf, lib
@@ -103,7 +174,7 @@ mf.conv_tol = 1e-10
 mf.kernel()
 
 # Comparison with reference
-ref = -113.81757605066721           # Reference value from ORCA
+ref = -113.817735142585 #-113.81757605066721           # Reference value from ORCA
 print("SCF with SMD              : ", mf.e_tot)
 print("SCF with ORCA SMD         : ", ref)  # Reference value from ORCA
 print("Difference                : ", mf.e_tot - ref)
