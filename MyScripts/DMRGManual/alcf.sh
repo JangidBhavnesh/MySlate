@@ -18,6 +18,7 @@ module swap PrgEnv-nvhpc PrgEnv-gnu
 module load cudatoolkit-standalone
 module load spack-pe-gnu/0.6.1 cmake
 module unload darshan
+module load gcc-native/12.3
 module load oneapi/release/2025.0.1
 
 export MKLROOT=/soft/compilers/oneapi/release/2025.0/mkl/2025.0/lib
