@@ -13,6 +13,7 @@ DEFAULT_FEATURES_SET = set(DEFAULT_FEATURES)
 
 '''
 Aim: I need to rewrite the numerical integration part for the on-top energy calculation.
+
 '''
 
 class PySCFOTNumInt (PySCFNumInt):
