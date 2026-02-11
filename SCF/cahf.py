@@ -1,8 +1,6 @@
 import numpy as np
 from pyscf import gto, scf
 
-
-
 # Ref: M.C. Zerner, IJQC, XXXV, 567-575, 1989
 
 def _get_vector_coup_coeffs_local(norb, nelec):
