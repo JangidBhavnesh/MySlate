@@ -16,7 +16,7 @@ and will convert that to Graph data structure.
 
 '''
 Author: Bhavnesh Jangid (Jangidbhavnesh@uchicago.edu)
-Data: Dec 1st, 2025
+Date: Dec 1st, 2025
 '''
 
 # For sanity checks: 
