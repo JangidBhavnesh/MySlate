@@ -6,14 +6,13 @@ from skala.pyscf.numint import PySCFNumInt, SkalaOTNumInt
 from skala.pyscf.backend import (KS, Array, Grid,
     from_numpy_or_cupy, to_cupy, to_numpy)
 from skala.functional.base import ExcFunctionalBase
-from skala.pyscf.features import maybe_expand_and_divide
+from skala.pyscf.features import maybe_expand_and_divide, auto_chunk, MGGAFeatureFunction
 
 DEFAULT_FEATURES = ["density", "kin", "grad", "grid_coords", "grid_weights"]
 DEFAULT_FEATURES_SET = set(DEFAULT_FEATURES)
 
 '''
 Aim: I need to rewrite the numerical integration part for the on-top energy calculation.
-
 '''
 
 class PySCFOTNumInt (PySCFNumInt):
@@ -212,3 +211,33 @@ def generate_features(mol: gto.Mole, dms: Tensor,  dm2: Tensor,
                 mgga_features[feature], not with_spin, 2)
 
     return mol_features
+
+
+if __name__ == "__main__":
+    from pyscf import gto, dft
+    mol = gto.M(
+        atom="""Ne 0 0 0""",
+        basis='6-31G',
+        spin=0,
+        charge=0,
+        max_memory=40000,
+        verbose = 4
+    )
+    # ks = SkalaKS(mol, xc="skala")
+    # ks.with_dftd3 = None
+    # ks.kernel()
+
+    from skala.functional import load_functional
+    from skala.pyscf.numint import SkalaNumInt
+
+    func = load_functional("skala")
+    newdf = dft.UKS(mol,).sfx2c1e()
+    newdf.max_cycle = 500
+    newdf.init_guess = 'atom'
+    newdf.xc = 'custom'
+    newdf.with_dftd3 = None
+    newdf.grids.level = 6
+    newdf.conv_tol = 1e-9
+    newdf._numint = SkalaNumInt(load_functional("skala"))
+    newdf.kernel()
+
