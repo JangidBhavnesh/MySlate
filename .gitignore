@@ -6,6 +6,7 @@
 *.exe
 *.dll
 *.so
+*.vscode
 
 # Ignore the build directory
 build/
