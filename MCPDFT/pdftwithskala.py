@@ -61,21 +61,21 @@ def energy_ot (casdm1s, casdm2, mo_coeff, ncore, max_memory=2000, hermi=1, lambd
                                  ncas=ncas)
     mo_cas = mo_coeff[:,ncore:ncore+ncas]
 
-    t0 = (logger.process_clock (), logger.perf_counter ())
-    make_rho = tuple (ni._gen_rho_evaluator (ot.mol, dm1s[i,:,:], hermi=hermi, with_lapl=False) for
-        i in range(2))
-    for ao, mask, weight, _ in ni.block_loop (ot.mol, ot.grids, nao,
-            dens_deriv, max_memory):
-        rho = np.asarray ([m[0] (0, ao, mask, xctype) for m in make_rho])
-        t0 = logger.timer (ot, 'untransformed density', *t0)
-        Pi = get_ontop_pair_density (ot, rho, ao, cascm2, mo_cas,
-            Pi_deriv, mask)
-        t0 = logger.timer (ot, 'on-top pair density calculation', *t0)
-        if rho.ndim == 2:
-            rho = np.expand_dims (rho, 1)
-            Pi = np.expand_dims (Pi, 0)
-        e_ot += ot.eval_ot (rho, Pi, dderiv=0, weights=weight)[0].dot (weight)
-        t0 = logger.timer (ot, 'on-top energy calculation', *t0)
+    # t0 = (logger.process_clock (), logger.perf_counter ())
+    # make_rho = tuple (ni._gen_rho_evaluator (ot.mol, dm1s[i,:,:], hermi=hermi, with_lapl=False) for
+    #     i in range(2))
+    # for ao, mask, weight, _ in ni.block_loop (ot.mol, ot.grids, nao,
+    #         dens_deriv, max_memory):
+    #     rho = np.asarray ([m[0] (0, ao, mask, xctype) for m in make_rho])
+    #     t0 = logger.timer (ot, 'untransformed density', *t0)
+    #     Pi = get_ontop_pair_density (ot, rho, ao, cascm2, mo_cas,
+    #         Pi_deriv, mask)
+    #     t0 = logger.timer (ot, 'on-top pair density calculation', *t0)
+    #     if rho.ndim == 2:
+    #         rho = np.expand_dims (rho, 1)
+    #         Pi = np.expand_dims (Pi, 0)
+    #     e_ot += ot.eval_ot (rho, Pi, dderiv=0, weights=weight)[0].dot (weight)
+    #     t0 = logger.timer (ot, 'on-top energy calculation', *t0)
 
     # For hybrid MC-PDFT
     e_ot *= (1-lambda_par)
