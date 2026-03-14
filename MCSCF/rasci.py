@@ -160,6 +160,43 @@ def gen_ras_strings(link_indexa, link_indexb, ras_info):
 def bitstring_to_occ_list(bitstr, norb):
     return [p for p in range(norb) if (bitstr >> p) & 1]
 
+def make_ras_sector_pairs(link_indexa, link_indexb, ras_info):
+    """
+    Return the valid alpha-beta sector-id pairs for a RASCI space.
+
+    Returns
+    -------
+    sector_pairs : tuple
+        Tuple of valid sector-id pairs:
+        ((alpha_id, beta_id), ...)
+    """
+    nras1 = ras_info['norb'][0]
+    nmaxh = ras_info['nmaxh']
+    nmaxp = ras_info['nmaxp']
+    sector_pairs = []
+    for sec_a in link_indexa:
+        na1, _, na3 = sec_a['occ']
+        for sec_b in link_indexb:
+            nb1, _, nb3 = sec_b['occ']
+            holes = 2 * nras1 - (na1 + nb1)
+            particles = na3 + nb3
+            if holes > nmaxh: continue
+            if particles > nmaxp: continue
+            sector_pairs.append((sec_a['id'], sec_b['id']))
+    assert len(sector_pairs) >= 0, "No valid sector, there is bug in the code."
+    return tuple(sector_pairs)
+
+def count_ras_determinants_from_pairs(link_indexa, link_indexb, sector_pairs):
+    '''
+    Count the total number of determinants in RAS active space:
+    '''
+    alpha_nstr = {sec['id']: sec['nstr'] for sec in link_indexa}
+    beta_nstr  = {sec['id']: sec['nstr'] for sec in link_indexb}
+    ndet = 0
+    for aid, bid in sector_pairs:
+        ndet += alpha_nstr[aid] * beta_nstr[bid]
+    return ndet
+
 if __name__ == "__main__":
     from pyscf import gto
 
@@ -168,22 +205,27 @@ if __name__ == "__main__":
     mol.basis = "CC-PVDZ"
     mol.build()
 
-    ras_info = ras(mol, norb_ras=(12, 4, 3), nelec=30, nmaxh=2, nmaxp=2, spin=0)
-    # ras_info = ras(mol, norb_ras=(2, 2, 1), nelec=4, nmaxh=1, nmaxp=1, spin=0)
-    print("RAS Orbitals Info:", ras_info["norb"])
-    print("RAS Electrons Info:", ras_info["nelec"])
-    print("RAS Max Holes:", ras_info["nmaxh"])
-    print("RAS Max Particles:", ras_info["nmaxp"])
-    print("RAS Spin:", ras_info["spin"])
+    RASINFOs = [
+        ras(mol, norb_ras=(12, 4, 3), nelec=30, nmaxh=2, nmaxp=2, spin=0),
+        ras(mol, norb_ras=(2, 2, 1), nelec=4, nmaxh=1, nmaxp=1, spin=0),
+        ras(mol, norb_ras=(0, 4, 0), nelec=4, nmaxh=0, nmaxp=0, spin=0)
+    ]
 
-        
-    link_indexa_info, link_indexb_info = gen_ras_spin_sectors(ras_info)
-    link_indexa, link_indexb = gen_ras_strings(link_indexa_info, link_indexb_info, ras_info)
-    
-    print(link_indexa[0].keys())
-    # print("Alpha sectors:")
-    # for sec in link_indexa:
-    #     print("sector:", sec['occ'], "nstr:", sec['nstr'])
-    #     for s in sec['strings']:
-    #         print("  ", s, bitstring_to_occ_list(s, sum(ras_info['norb'])))
+    for ras_info in RASINFOs:
+        # print("RAS Orbitals Info:", ras_info["norb"])
+        # print("RAS Electrons Info:", ras_info["nelec"])
+        # print("RAS Max Holes:", ras_info["nmaxh"])
+        # print("RAS Max Particles:", ras_info["nmaxp"])
+        # print("RAS Spin:", ras_info["spin"])
+        link_indexa_info, link_indexb_info = gen_ras_spin_sectors(ras_info)
+        link_indexa, link_indexb = gen_ras_strings(link_indexa_info, link_indexb_info, ras_info)
 
+        sector_pair = make_ras_sector_pairs(link_indexa, link_indexb, ras_info)
+        # print("Alpha sectors:")
+        # for sec in link_indexa:
+        #     print("sector:", sec['occ'], "nstr:", sec['nstr'])
+        #     for s in sec['strings']:
+        #         print("  ", s, bitstring_to_occ_list(s, sum(ras_info['norb'])))
+
+        ndet = count_ras_determinants_from_pairs(link_indexa, link_indexb, sector_pair)
+        print("Total number of determinants: ", ndet)
