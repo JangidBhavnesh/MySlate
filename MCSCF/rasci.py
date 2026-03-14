@@ -1,6 +1,7 @@
 import numpy as np
 from scipy import special
 from pyscf.fci import direct_spin1
+from pyscf.fci import cistring
 
 _unpack_nelec = direct_spin1._unpack_nelec
 
@@ -119,6 +120,46 @@ def gen_ras_spin_sectors(ras_info):
     link_indexb = _gen_one_spin_sectors(nelecb, 'beta')
     return link_indexa, link_indexb
 
+def gen_ras_strings(link_indexa, link_indexb, ras_info):
+    """
+    Generate alpha and beta strings for each RAS sector using PySCF cistring.
+    """
+    nras1, nras2, nras3 = ras_info['norb']
+    norb = nras1 + nras2 + nras3
+
+    ras1_orbs = list(range(0, nras1))
+    ras2_orbs = list(range(nras1, nras1 + nras2))
+    ras3_orbs = list(range(nras1 + nras2, norb))
+
+    def _combine_sector_strings(strs1, strs2, strs3):
+        s1 = np.asarray(strs1, dtype=np.int64)
+        s2 = np.asarray(strs2, dtype=np.int64)
+        s3 = np.asarray(strs3, dtype=np.int64)
+        s12 = (s1[:, None] | s2[None, :]).reshape(-1)
+        out = (s12[:, None] | s3[None, :]).reshape(-1)
+        s1 = s2 = s3 = s12 = None
+        return tuple(map(int, out))
+
+    def _gen_strings_for_sector(sector):
+        n1, n2, n3 = sector['occ']
+        strs1 = cistring.make_strings(ras1_orbs, n1)
+        strs2 = cistring.make_strings(ras2_orbs, n2)
+        strs3 = cistring.make_strings(ras3_orbs, n3)
+        out = _combine_sector_strings(strs1, strs2, strs3)
+        addr_map = {s: i for i, s in enumerate(out)}
+        sec = dict(sector)
+        sec['strings'] = out
+        sec['addr_map'] = addr_map
+        sec['nstr'] = len(out)
+        return sec
+
+    link_indexa_out = tuple(_gen_strings_for_sector(sec) for sec in link_indexa)
+    link_indexb_out = tuple(_gen_strings_for_sector(sec) for sec in link_indexb)
+    return link_indexa_out, link_indexb_out
+
+def bitstring_to_occ_list(bitstr, norb):
+    return [p for p in range(norb) if (bitstr >> p) & 1]
+
 if __name__ == "__main__":
     from pyscf import gto
 
@@ -127,8 +168,8 @@ if __name__ == "__main__":
     mol.basis = "CC-PVDZ"
     mol.build()
 
-    # ras_info = ras(mol, norb_ras=(12, 4, 3), nelec=30, nmaxh=2, nmaxp=2, spin=0)
-    ras_info = ras(mol, norb_ras=(0, 4, 0), nelec=4, nmaxh=0, nmaxp=0, spin=0)
+    ras_info = ras(mol, norb_ras=(12, 4, 3), nelec=30, nmaxh=2, nmaxp=2, spin=0)
+    # ras_info = ras(mol, norb_ras=(2, 2, 1), nelec=4, nmaxh=1, nmaxp=1, spin=0)
     print("RAS Orbitals Info:", ras_info["norb"])
     print("RAS Electrons Info:", ras_info["nelec"])
     print("RAS Max Holes:", ras_info["nmaxh"])
@@ -136,12 +177,13 @@ if __name__ == "__main__":
     print("RAS Spin:", ras_info["spin"])
 
         
-    link_indexa, link_indexb = gen_ras_spin_sectors(ras_info)
+    link_indexa_info, link_indexb_info = gen_ras_spin_sectors(ras_info)
+    link_indexa, link_indexb = gen_ras_strings(link_indexa_info, link_indexb_info, ras_info)
+    
+    print(link_indexa[0].keys())
+    # print("Alpha sectors:")
+    # for sec in link_indexa:
+    #     print("sector:", sec['occ'], "nstr:", sec['nstr'])
+    #     for s in sec['strings']:
+    #         print("  ", s, bitstring_to_occ_list(s, sum(ras_info['norb'])))
 
-    print("Alpha sectors:")
-    for s in link_indexa:
-        print(s)
-
-    print("\nBeta sectors:")
-    for s in link_indexb:
-        print(s)
