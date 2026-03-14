@@ -42,13 +42,18 @@ def ras(mol, norb_ras, nelec, nmaxh, nmaxp, spin=0):
     
     ncore = tot_elec - (neleca + nelecb)
 
+    assert neleca - nelecb == spin
+    assert 0 <= neleca <= norb
+    assert 0 <= nelecb <= norb
     assert (neleca + nelecb) <= 2 * norb, \
         "Total number of active electrons cannot exceed total number of active orbitals."
+    assert nras1 >= 0 and nras2 >= 0 and nras3 >= 0
     assert norb > 0 and neleca+nelecb > 0    
     assert nmaxh >=0 and nmaxh <= 2 * nras1
     assert nmaxp >=0 and nmaxp <= 2 * nras3
     assert ncore >= 0 and ncore % 2 == 0
-    
+    assert (neleca + nelecb) >= 2 * nras1 - nmaxh
+    assert (neleca + nelecb) <= 2 * nras1 + 2 * nras2 + nmaxp
     # Now after all this check:
     ras_info = {
         'norb': (nras1, nras2, nras3),
