@@ -222,6 +222,7 @@ class RASStringSpace:
         3. which alpha-beta sector pairs are valid,
         4. how the full CI vector is partitioned into sector-pair blocks.
     '''
+    
     def __init__(self, ras_info):
         self.ras_info = ras_info
         self.nras1, self.nras2, self.nras3 = ras_info['norb']
@@ -303,156 +304,140 @@ class RASStringSpace:
                     blocks.append(blk)
                     offset += blk.dim
         return tuple(blocks)
+    
+    def build_ras_excitation_map(self, spin='alpha', with_id=True, compress=False):
+        if spin == 'alpha':
+            sectors = self.alpha_sectors
+        elif spin == 'beta':
+            sectors = self.beta_sectors
+        else:
+            raise ValueError("spin must be 'alpha' or 'beta'")
 
-def _occ_indices(bitstr, norb):
-    return [p for p in range(norb) if (bitstr >> p) & 1]
+        norb = self.norb
+        all_orbs = tuple(range(norb))
+
+        ras1_orbs = tuple(range(0, self.nras1))
+        ras2_orbs = tuple(range(self.nras1, self.nras1 + self.nras2))
+        ras3_orbs = tuple(range(self.nras1 + self.nras2, self.norb))
+
+        ras1_mask = 0
+        for p in ras1_orbs:
+            ras1_mask |= (1 << p)
+
+        ras2_mask = 0
+        for p in ras2_orbs:
+            ras2_mask |= (1 << p)
+
+        ras3_mask = 0
+        for p in ras3_orbs:
+            ras3_mask |= (1 << p)
+
+        occ_to_sector = {sec.occ: sec for sec in sectors}
+
+        def popcount(x):
+            return int(x).bit_count()
+
+        def is_occ(det, p):
+            return (int(det) >> p) & 1
+
+        def excite(det, a, i):
+            det = int(det)
+            if a == i:
+                return det
+            det ^= (1 << i)
+            det ^= (1 << a)
+            return det
+
+        def cre_des_sign(det, a, i):
+            det = int(det)
+            if a == i:
+                return 1
+            nbelow_i = popcount(det & ((1 << i) - 1))
+            sign = -1 if (nbelow_i % 2) else 1
+            det_removed = det ^ (1 << i)
+            nbelow_a = popcount(det_removed & ((1 << a) - 1))
+            sign *= -1 if (nbelow_a % 2) else 1
+            return sign
+
+        def classify_occ(det):
+            det = int(det)
+            n1 = popcount(det & ras1_mask)
+            n2 = popcount(det & ras2_mask)
+            n3 = popcount(det & ras3_mask)
+            return (n1, n2, n3)
+
+        out = []
+
+        for sec in sectors:
+            rows_per_str = []
+
+            for det in sec.strings:
+                det = int(det)
+                occs = [i for i in all_orbs if is_occ(det, i)]
+                virs = [a for a in all_orbs if not is_occ(det, a)]
+
+                links = []
+
+                if with_id:
+                    src_addr = sec.addr_map[det]
+                    for i in occs:
+                        links.append((i, i, src_addr, 1, sec.id))
+
+                for i in occs:
+                    for a in virs:
+                        new_det = excite(det, a, i)
+                        new_occ = classify_occ(new_det)
+
+                        tgt_sec = occ_to_sector.get(new_occ)
+                        if tgt_sec is None:
+                            continue
+
+                        tgt_addr = tgt_sec.addr_map.get(new_det)
+                        if tgt_addr is None:
+                            continue
+
+                        sign = cre_des_sign(det, a, i)
+                        links.append((a, i, tgt_addr, sign, tgt_sec.id))
+
+                rows_per_str.append(tuple(links))
+
+            if compress:
+                out.append(tuple(rows_per_str))
+            else:
+                nstr = len(rows_per_str)
+                nlink_max = max((len(x) for x in rows_per_str), default=0)
+                arr = np.full((nstr, nlink_max, 5), -1, dtype=np.int32)
+                for ip, links in enumerate(rows_per_str):
+                    for ilink, row in enumerate(links):
+                        arr[ip, ilink] = row
+                out.append(arr)
+
+        return tuple(out)
+    
+
+def block_view(vec, blk):
+    return vec[blk.slice].reshape(blk.na, blk.nb)
 
 
-def _excitation_sign(bitstr, q, p):
-    if q == p:
-        return 1
-    if ((bitstr >> q) & 1) == 0:
-        return 0
-    if ((bitstr >> p) & 1) == 1:
-        return 0
-
-    lo, hi = sorted((p, q))
-    mask = ((1 << hi) - 1) ^ ((1 << (lo + 1)) - 1)
-    n_between = (bitstr & mask).bit_count()
-    return -1 if (n_between % 2) else 1
+def resolve_alpha_link(space, src_block, ib, link_row):
+    a, i, target_addr, sign, target_sector_id = map(int, link_row)
+    blk_idx = space.pair_to_block.get((target_sector_id, src_block.beta_id))
+    if blk_idx is None:
+        return None, target_addr, ib, sign, a, i
+    return space.blocks[blk_idx], target_addr, ib, sign, a, i
 
 
-def _apply_single_excitation(bitstr, q, p):
-    return bitstr ^ (1 << q) ^ (1 << p)
+def resolve_beta_link(space, src_block, ia, link_row):
+    a, i, target_addr, sign, target_sector_id = map(int, link_row)
+    blk_idx = space.pair_to_block.get((src_block.alpha_id, target_sector_id))
+    if blk_idx is None:
+        return None, ia, target_addr, sign, a, i
+    return space.blocks[blk_idx], ia, target_addr, sign, a, i
 
 
-def _build_global_string_maps(space):
-    alpha_string_map = {}
-    for sec in space.alpha_sectors:
-        sid = sec.id
-        for ia, astr in enumerate(sec.strings):
-            alpha_string_map[int(astr)] = (sid, ia)
-
-    beta_string_map = {}
-    for sec in space.beta_sectors:
-        sid = sec.id
-        for ib, bstr in enumerate(sec.strings):
-            beta_string_map[int(bstr)] = (sid, ib)
-
-    return alpha_string_map, beta_string_map
 
 
-def contract_1e(f1e, fcivec, norb, nelec, link_index=None):
-    if link_index is None:
-        raise ValueError("For RASCI, link_index must be an instance of RASStringSpace.")
-
-    space = link_index
-    f1e = np.asarray(f1e)
-    fcivec = np.asarray(fcivec)
-
-    if f1e.shape != (norb, norb):
-        raise ValueError(f"f1e must have shape ({norb}, {norb}), got {f1e.shape}")
-    if fcivec.ndim != 1:
-        raise ValueError("fcivec must be a 1D flattened CI vector.")
-    if fcivec.size != space.ndet:
-        raise ValueError(f"fcivec.size={fcivec.size}, expected {space.ndet}")
-
-    ci1 = np.zeros_like(fcivec, dtype=np.result_type(fcivec.dtype, f1e.dtype))
-
-    alpha_string_map, beta_string_map = _build_global_string_maps(space)
-
-    src_blocks = [fcivec[blk.slice].reshape(blk.na, blk.nb) for blk in space.blocks]
-    dst_blocks = [ci1[blk.slice].reshape(blk.na, blk.nb) for blk in space.blocks]
-
-    for iblk, blk in enumerate(space.blocks):
-        aid = blk.alpha_id
-        bid = blk.beta_id
-
-        sec_a = space.alpha_by_id[aid]
-        sec_b = space.beta_by_id[bid]
-
-        c_blk = src_blocks[iblk]
-        out_blk = dst_blocks[iblk]
-
-        alpha_strings = sec_a.strings
-        beta_strings = sec_b.strings
-
-        for ia, astr in enumerate(alpha_strings):
-            astr = int(astr)
-            occ_a = _occ_indices(astr, norb)
-
-            diag_a = 0.0
-            for q in occ_a:
-                diag_a += f1e[q, q]
-            if diag_a != 0:
-                out_blk[ia, :] += diag_a * c_blk[ia, :]
-
-            for q in occ_a:
-                for p in range(norb):
-                    if p == q:
-                        continue
-                    if (astr >> p) & 1:
-                        continue
-
-                    hpq = f1e[p, q]
-                    if hpq == 0:
-                        continue
-
-                    sgn = _excitation_sign(astr, q, p)
-                    if sgn == 0:
-                        continue
-
-                    new_astr = _apply_single_excitation(astr, q, p)
-                    target = alpha_string_map.get(new_astr)
-                    if target is None:
-                        continue
-
-                    target_aid, ja = target
-                    tgt_blk_idx = space.pair_to_block.get((target_aid, bid))
-                    if tgt_blk_idx is None:
-                        continue
-
-                    dst_blocks[tgt_blk_idx][ja, :] += sgn * hpq * c_blk[ia, :]
-
-        for ib, bstr in enumerate(beta_strings):
-            bstr = int(bstr)
-            occ_b = _occ_indices(bstr, norb)
-
-            diag_b = 0.0
-            for q in occ_b:
-                diag_b += f1e[q, q]
-            if diag_b != 0:
-                out_blk[:, ib] += diag_b * c_blk[:, ib]
-
-            for q in occ_b:
-                for p in range(norb):
-                    if p == q:
-                        continue
-                    if (bstr >> p) & 1:
-                        continue
-
-                    hpq = f1e[p, q]
-                    if hpq == 0:
-                        continue
-
-                    sgn = _excitation_sign(bstr, q, p)
-                    if sgn == 0:
-                        continue
-
-                    new_bstr = _apply_single_excitation(bstr, q, p)
-                    target = beta_string_map.get(new_bstr)
-                    if target is None:
-                        continue
-
-                    target_bid, jb = target
-                    tgt_blk_idx = space.pair_to_block.get((aid, target_bid))
-                    if tgt_blk_idx is None:
-                        continue
-
-                    dst_blocks[tgt_blk_idx][:, jb] += sgn * hpq * c_blk[:, ib]
-
-    return ci1
-
+#TODO: Link index generation for the RASCI Method:
 
 if __name__ == "__main__":
     from pyscf import gto
@@ -465,7 +450,7 @@ if __name__ == "__main__":
     RASINFOs = [
         # ras(mol, norb_ras=(12, 4, 3), nelec=30, nmaxh=2, nmaxp=2, spin=0),
         # ras(mol, norb_ras=(2, 2, 1), nelec=4, nmaxh=1, nmaxp=1, spin=0),
-        ras(mol, norb_ras=(0, 4, 0), nelec=4, nmaxh=0, nmaxp=0, spin=0)
+        ras(mol, norb_ras=(2, 2, 1), nelec=6, nmaxh=1, nmaxp=1, spin=0)
     ]
 
     for ras_info in RASINFOs:
@@ -480,7 +465,42 @@ if __name__ == "__main__":
         
         space = RASStringSpace(ras_info)
         # print(f"Total RASStringSpace size: {space.__sizeof__() / (1024*1024):.2f} MB")
-        fcivec = np.random.rand( space.ndet)  # dummy CI vector, size will be checked against space.ndet
+        # alpha_link_index = space.build_ras_excitation_map('alpha')
+        # beta_link_index  = space.build_ras_excitation_map('beta')
 
-        space = RASStringSpace(ras_info)
-        ci1 = contract_1e(f1e, fcivec, sum(ras_info["norb"]), ras_info["nelec"], link_index=space)
+        # print(alpha_link_index)
+        # print(beta_link_index)
+
+        alpha_link_index = space.build_ras_excitation_map('alpha', compress=True)
+        alpha_link = space.build_ras_excitation_map('alpha', compress=True)
+        beta_link  = space.build_ras_excitation_map('beta',  compress=True)
+
+        for sec in space.alpha_sectors:
+            print("sector", sec.id, sec.occ)
+            for ip, det in enumerate(sec.strings[:3]):
+                print("  str", ip, bin(det))
+                for row in alpha_link_index[sec.id][ip][:10]:
+                    print("    ", row)
+
+
+        print("Resolve one alpha link")
+        src_block = space.blocks[0]
+        print("  source block:", src_block)
+        print("  source alpha occ:", space.alpha_by_id[src_block.alpha_id].occ)
+        print("  source beta  occ:", space.beta_by_id[src_block.beta_id].occ)
+
+        ia = 0
+        ib = 0
+        row = alpha_link[src_block.alpha_id][ia][0]
+
+        print("  chosen alpha row:", row)
+
+        tgt_block, ia_tgt, ib_tgt, sign, a, i = resolve_alpha_link(space, src_block, ib, row)
+
+        print("  resolved target block:", tgt_block)
+        print("  target alpha occ:", space.alpha_by_id[tgt_block.alpha_id].occ if tgt_block else None)
+        print("  target beta  occ:", space.beta_by_id[tgt_block.beta_id].occ if tgt_block else None)
+        print("  target indices: ia_tgt =", ia_tgt, "ib_tgt =", ib_tgt)
+        print("  operator info: a =", a, "i =", i, "sign =", sign)
+        print()
+
