@@ -435,7 +435,298 @@ def resolve_beta_link(space, src_block, ia, link_row):
     return space.blocks[blk_idx], ia, target_addr, sign, a, i
 
 
+def contract_1e(h1e, fcivec, space, alpha_link_index=None, beta_link_index=None):
+    """
+    RASCI analogue of PySCF's contract_1e.
 
+    Apply the spin-summed one-electron operator
+
+        H1 = sum_{pq} h1e[p,q] E_{pq}
+
+    to a flattened RAS CI vector.
+
+    Parameters
+    ----------
+    h1e : (norb, norb) ndarray
+        One-electron Hamiltonian matrix.
+    fcivec : (space.ndet,) ndarray
+        Flattened CI vector over all valid RAS blocks.
+    space : RASStringSpace
+        RAS basis/layout container.
+    alpha_link_index, beta_link_index : optional
+        Precomputed excitation maps from
+            space.build_ras_excitation_map('alpha', compress=True)
+            space.build_ras_excitation_map('beta',  compress=True)
+
+        If not provided, they are built internally.
+
+    Returns
+    -------
+    ci1 : ndarray, shape same as fcivec
+        Result of H1 |CI>.
+    """
+    h1e = np.asarray(h1e)
+    fcivec = np.asarray(fcivec)
+
+    if h1e.shape != (space.norb, space.norb):
+        raise ValueError(f"h1e shape {h1e.shape} != ({space.norb}, {space.norb})")
+
+    if fcivec.size != space.ndet:
+        raise ValueError(f"fcivec size {fcivec.size} != space.ndet {space.ndet}")
+
+    if alpha_link_index is None:
+        alpha_link_index = space.build_ras_excitation_map('alpha', compress=True)
+
+    if beta_link_index is None:
+        beta_link_index = space.build_ras_excitation_map('beta', compress=True)
+
+    dtype = np.result_type(h1e.dtype, fcivec.dtype)
+    ci1 = np.zeros(space.ndet, dtype=dtype)
+
+    # ------------------------------------------------------------
+    # Alpha contribution: h[p,q] a_p^\dagger a_q
+    # ------------------------------------------------------------
+    for blk in space.blocks:
+        ci0_blk = block_view(fcivec, blk)   # shape (na, nb)
+        a_links_sec = alpha_link_index[blk.alpha_id]
+
+        for ia in range(blk.na):
+            links = a_links_sec[ia]
+
+            for ib in range(blk.nb):
+                c = ci0_blk[ia, ib]
+                if c == 0:
+                    continue
+
+                for row in links:
+                    tgt_block, ia_tgt, ib_tgt, sign, a, i = resolve_alpha_link(
+                        space, blk, ib, row
+                    )
+                    if tgt_block is None:
+                        continue
+
+                    out_blk = block_view(ci1, tgt_block)
+                    out_blk[ia_tgt, ib_tgt] += h1e[a, i] * sign * c
+
+    # ------------------------------------------------------------
+    # Beta contribution: h[p,q] b_p^\dagger b_q
+    # ------------------------------------------------------------
+    for blk in space.blocks:
+        ci0_blk = block_view(fcivec, blk)   # shape (na, nb)
+        b_links_sec = beta_link_index[blk.beta_id]
+
+        for ib in range(blk.nb):
+            links = b_links_sec[ib]
+
+            for ia in range(blk.na):
+                c = ci0_blk[ia, ib]
+                if c == 0:
+                    continue
+
+                for row in links:
+                    tgt_block, ia_tgt, ib_tgt, sign, a, i = resolve_beta_link(
+                        space, blk, ia, row
+                    )
+                    if tgt_block is None:
+                        continue
+
+                    out_blk = block_view(ci1, tgt_block)
+                    out_blk[ia_tgt, ib_tgt] += h1e[a, i] * sign * c
+
+    return ci1
+
+
+
+def build_first_excitation_intermediate(fcivec, space, alpha_link_index, beta_link_index):
+    """
+    Build blockwise intermediate
+
+        t1[(alpha_id, beta_id)][r, s, ia, ib]
+
+    corresponding to the action of one spin-summed excitation operator E_rs
+    on the CI vector.
+
+    This includes both alpha and beta single-excitation channels:
+        E_rs = a_r^\dagger a_s + b_r^\dagger b_s
+    """
+    fcivec = np.asarray(fcivec)
+    norb = space.norb
+    dtype = fcivec.dtype
+
+    t1 = {}
+
+    # ----------------------------
+    # Alpha first excitation
+    # ----------------------------
+    for blk in space.blocks:
+        ci0_blk = block_view(fcivec, blk)
+        a_links_sec = alpha_link_index[blk.alpha_id]
+
+        for ia in range(blk.na):
+            links = a_links_sec[ia]
+
+            for ib in range(blk.nb):
+                c = ci0_blk[ia, ib]
+                if c == 0:
+                    continue
+
+                for row in links:
+                    tgt_block, ia_tgt, ib_tgt, sign, r, s = resolve_alpha_link(space, blk, ib, row)
+                    if tgt_block is None:
+                        continue
+
+                    key = tgt_block.pair
+                    if key not in t1:
+                        t1[key] = np.zeros((norb, norb, tgt_block.na, tgt_block.nb), dtype=dtype)
+
+                    t1[key][r, s, ia_tgt, ib_tgt] += sign * c
+
+    # ----------------------------
+    # Beta first excitation
+    # ----------------------------
+    for blk in space.blocks:
+        ci0_blk = block_view(fcivec, blk)
+        b_links_sec = beta_link_index[blk.beta_id]
+
+        for ib in range(blk.nb):
+            links = b_links_sec[ib]
+
+            for ia in range(blk.na):
+                c = ci0_blk[ia, ib]
+                if c == 0:
+                    continue
+
+                for row in links:
+                    tgt_block, ia_tgt, ib_tgt, sign, r, s = resolve_beta_link(space, blk, ia, row)
+                    if tgt_block is None:
+                        continue
+
+                    key = tgt_block.pair
+                    if key not in t1:
+                        t1[key] = np.zeros((norb, norb, tgt_block.na, tgt_block.nb), dtype=dtype)
+
+                    t1[key][r, s, ia_tgt, ib_tgt] += sign * c
+
+    return t1
+
+def contract_intermediate_with_eri(eri, t1):
+    """
+    Given t1[key][r,s,ia,ib], build
+
+        t2[key][p,q,ia,ib] = sum_{r,s} eri[p,q,r,s] * t1[key][r,s,ia,ib]
+    """
+    t2 = {}
+    for key, arr in t1.items():
+        # arr shape: (r, s, ia, ib)
+        # output    : (p, q, ia, ib)
+        t2[key] = np.einsum('pqrs,rsab->pqab', eri, arr, optimize=True)
+    return t2
+
+def scatter_second_excitation(t2, space, alpha_link_index, beta_link_index, dtype):
+    """
+    Apply the second spin-summed excitation operator E_pq to the contracted
+    intermediate t2 and accumulate into the output CI vector.
+    """
+    ci1 = np.zeros(space.ndet, dtype=dtype)
+
+    for pair, arr in t2.items():
+        alpha_id, beta_id = pair
+        src_block_idx = space.pair_to_block.get(pair)
+        if src_block_idx is None:
+            continue
+        blk = space.blocks[src_block_idx]
+
+        # ----------------------------------
+        # Second excitation on alpha strings
+        # ----------------------------------
+        a_links_sec = alpha_link_index[alpha_id]
+        for ia in range(blk.na):
+            links = a_links_sec[ia]
+
+            for ib in range(blk.nb):
+                # arr[p,q,ia,ib]
+                for row in links:
+                    tgt_block, ia_tgt, ib_tgt, sign, p, q = resolve_alpha_link(space, blk, ib, row)
+                    if tgt_block is None:
+                        continue
+
+                    out_blk = block_view(ci1, tgt_block)
+                    out_blk[ia_tgt, ib_tgt] += sign * arr[p, q, ia, ib]
+
+        # ----------------------------------
+        # Second excitation on beta strings
+        # ----------------------------------
+        b_links_sec = beta_link_index[beta_id]
+        for ib in range(blk.nb):
+            links = b_links_sec[ib]
+
+            for ia in range(blk.na):
+                for row in links:
+                    tgt_block, ia_tgt, ib_tgt, sign, p, q = resolve_beta_link(space, blk, ia, row)
+                    if tgt_block is None:
+                        continue
+
+                    out_blk = block_view(ci1, tgt_block)
+                    out_blk[ia_tgt, ib_tgt] += sign * arr[p, q, ia, ib]
+
+    return ci1
+
+def contract_2e(eri, fcivec, space, alpha_link_index=None, beta_link_index=None):
+    """
+    RASCI analogue of PySCF's contract_2e.
+
+    Applies the effective operator
+
+        sum_{pqrs} eri[p,q,r,s] E_pq E_rs
+
+    to the flattened RAS CI vector.
+
+    Parameters
+    ----------
+    eri : (norb,norb,norb,norb) ndarray
+        Effective 4-index tensor. If you want PySCF-style total Hamiltonian
+        action via contract_2e alone, this should be the tensor returned by
+        absorb_h1e-style folding.
+    fcivec : (space.ndet,) ndarray
+        Flattened CI vector over all valid RAS blocks.
+    space : RASStringSpace
+    alpha_link_index, beta_link_index : optional
+        Precomputed RAS excitation maps from
+            space.build_ras_excitation_map('alpha', with_id=True, compress=True)
+            space.build_ras_excitation_map('beta',  with_id=True, compress=True)
+
+    Returns
+    -------
+    ci1 : ndarray
+        Result of applying the effective two-body operator.
+    """
+    eri = np.asarray(eri)
+    fcivec = np.asarray(fcivec)
+
+    if eri.shape != (space.norb, space.norb, space.norb, space.norb):
+        raise ValueError(
+            f"eri shape {eri.shape} != ({space.norb}, {space.norb}, {space.norb}, {space.norb})"
+        )
+    if fcivec.size != space.ndet:
+        raise ValueError(f"fcivec size {fcivec.size} != space.ndet {space.ndet}")
+
+    if alpha_link_index is None:
+        alpha_link_index = space.build_ras_excitation_map('alpha', with_id=True, compress=True)
+    if beta_link_index is None:
+        beta_link_index = space.build_ras_excitation_map('beta', with_id=True, compress=True)
+
+    dtype = np.result_type(eri.dtype, fcivec.dtype)
+
+    # Step 1: one excitation
+    t1 = build_first_excitation_intermediate(fcivec, space, alpha_link_index, beta_link_index)
+
+    # Step 2: contract with eri
+    t2 = contract_intermediate_with_eri(eri, t1)
+
+    # Step 3: second excitation
+    ci1 = scatter_second_excitation(t2, space, alpha_link_index, beta_link_index, dtype)
+
+    return ci1
 
 #TODO: Link index generation for the RASCI Method:
 
@@ -450,7 +741,7 @@ if __name__ == "__main__":
     RASINFOs = [
         # ras(mol, norb_ras=(12, 4, 3), nelec=30, nmaxh=2, nmaxp=2, spin=0),
         # ras(mol, norb_ras=(2, 2, 1), nelec=4, nmaxh=1, nmaxp=1, spin=0),
-        ras(mol, norb_ras=(2, 2, 1), nelec=6, nmaxh=1, nmaxp=1, spin=0)
+        ras(mol, norb_ras=(0, 2, 0), nelec=2, nmaxh=0, nmaxp=0, spin=0)
     ]
 
     for ras_info in RASINFOs:
@@ -504,3 +795,31 @@ if __name__ == "__main__":
         print("  operator info: a =", a, "i =", i, "sign =", sign)
         print()
 
+
+        np.random.seed(1)
+        h1e = np.random.randn(space.norb, space.norb)
+        h1e = 0.5 * (h1e + h1e.T)
+
+        fcivec = np.random.randn(space.ndet)
+
+        ci1 = contract_1e(h1e, fcivec, space, alpha_link, beta_link)
+
+        print("space.ndet =", space.ndet)
+        print("fcivec.shape =", fcivec.shape)
+        print("ci1.shape =", ci1.shape)
+        print("||ci1|| =", np.linalg.norm(ci1))
+        print("first few entries:", ci1[:10])
+
+
+        np.random.seed(1)
+
+        eri = np.random.randn(space.norb, space.norb, space.norb, space.norb)
+        fcivec = np.random.randn(space.ndet)
+
+        ci2 = contract_2e(eri, fcivec, space, alpha_link, beta_link)
+
+        print("space.ndet =", space.ndet)
+        print("fcivec.shape =", fcivec.shape)
+        print("ci2.shape =", ci2.shape)
+        print("||ci2|| =", np.linalg.norm(ci2))
+        print("first few entries:", ci2[:10])
