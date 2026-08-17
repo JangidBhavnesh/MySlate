@@ -33,3 +33,5 @@ Wigner:
 Zerner:
 "the best calculations are those that, after the fact, I realize I wouldn‘t have needed"
 
+Ernest Hemingway:
+"There is only one way to write well and that is to first write badly, and then to fix it"
